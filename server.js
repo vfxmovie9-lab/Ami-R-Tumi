@@ -12,28 +12,30 @@ app.use(express.static(path.join(__dirname, 'public')));
 const users = {};
 
 io.on('connection', (socket) => {
-  console.log('একজন user connect করেছে:', socket.id);
-
-  socket.on('join', (username) => {
-    users[socket.id] = username;
-    io.emit('system', `${username} chat-এ যোগ দিয়েছে`);
-    io.emit('user-list', Object.values(users));
+  socket.on('join', (username, avatar) => {
+    users[socket.id] = { name: username, avatar: avatar || '👤' };
+    io.emit('system', `${avatar || '👤'} ${username} chat-এ যোগ দিয়েছে`);
+    io.emit('user-list', Object.values(users).map(u => u.name));
   });
 
   socket.on('message', (data) => {
+    const user = users[socket.id];
+    if (!user) return;
     io.emit('message', {
-      user: users[socket.id] || 'Unknown',
+      user: user.name,
+      avatar: user.avatar,
       text: data.text,
+      isSticker: data.isSticker || false,
       time: new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })
     });
   });
 
   socket.on('disconnect', () => {
-    const username = users[socket.id];
-    if (username) {
+    const user = users[socket.id];
+    if (user) {
       delete users[socket.id];
-      io.emit('system', `${username} চলে গেছে`);
-      io.emit('user-list', Object.values(users));
+      io.emit('system', `${user.avatar} ${user.name} চলে গেছে`);
+      io.emit('user-list', Object.values(users).map(u => u.name));
     }
   });
 });
